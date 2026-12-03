@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: groundwork
+          POSTGRES_PASSWORD: groundwork
+          POSTGRES_DB: groundwork
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U groundwork"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgres://groundwork:groundwork@localhost:5432/groundwork
+      AUTH_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
+      AUTH_DEV_LOGIN: "true"
+      LLM_MODE: mock
+      STORAGE_DIR: storage
+      JOBS_INLINE: none
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Migrate + seed (smoke)
+        run: pnpm db:migrate && pnpm db:seed
+
+  doc-intel:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/doc-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q

@@ -1,0 +1,23 @@
+{
+  "name": "@gw/adapters",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@gw/core": "workspace:*",
+    "@anthropic-ai/sdk": "1.16.0",
+    "zod": "4.6.7",
+    "unpdf": "1.9.1",
+    "pdf-lib": "1.17.1"
+  }
+}

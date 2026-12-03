@@ -1,0 +1,108 @@
+# Groundwork — full stack on one host (Azure VM / Container Apps / on-prem Docker).
+#   docker compose up --build        → http://localhost:3000
+# Secrets: put real values in .env (never commit it) or use Docker secrets / Key Vault in prod.
+
+x-app-env: &app-env
+  DATABASE_URL: postgres://groundwork:groundwork@postgres:5432/groundwork
+  STORAGE_DIR: /data/storage
+  DOC_INTEL_URL: http://doc-intel:8001
+  APP_URL: ${APP_URL:-http://localhost:3000}
+  AUTH_SECRET: ${AUTH_SECRET:-change-me-in-production-please-32chars}
+  AUTH_DEV_LOGIN: ${AUTH_DEV_LOGIN:-true}
+  AUTH_TRUST_HOST: "true"
+  AUTH_MICROSOFT_ENTRA_ID_ID: ${AUTH_MICROSOFT_ENTRA_ID_ID:-}
+  AUTH_MICROSOFT_ENTRA_ID_SECRET: ${AUTH_MICROSOFT_ENTRA_ID_SECRET:-}
+  AUTH_MICROSOFT_ENTRA_ID_ISSUER: ${AUTH_MICROSOFT_ENTRA_ID_ISSUER:-}
+  LLM_MODE: ${LLM_MODE:-mock}
+  LLM_MODEL: ${LLM_MODEL:-}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  ADAPTER_CONSTRUCTCONNECT: ${ADAPTER_CONSTRUCTCONNECT:-mock}
+  ADAPTER_SALESFORCE: ${ADAPTER_SALESFORCE:-mock}
+  ADAPTER_GRAPH: ${ADAPTER_GRAPH:-mock}
+  ADAPTER_FILESTORE: ${ADAPTER_FILESTORE:-local}
+  SF_LOGIN_URL: ${SF_LOGIN_URL:-}
+  SF_CLIENT_ID: ${SF_CLIENT_ID:-}
+  SF_USERNAME: ${SF_USERNAME:-}
+  SF_PRIVATE_KEY_PATH: ${SF_PRIVATE_KEY_PATH:-}
+  SF_REPORT_DIR: ${SF_REPORT_DIR:-}
+  SF_ENGINEERING_QUEUE_ID: ${SF_ENGINEERING_QUEUE_ID:-}
+  GRAPH_TENANT_ID: ${GRAPH_TENANT_ID:-}
+  GRAPH_CLIENT_ID: ${GRAPH_CLIENT_ID:-}
+  GRAPH_CLIENT_SECRET: ${GRAPH_CLIENT_SECRET:-}
+  GRAPH_MAILBOX: ${GRAPH_MAILBOX:-}
+  TEAMS_WEBHOOK_URL: ${TEAMS_WEBHOOK_URL:-}
+  SHAREPOINT_SITE_ID: ${SHAREPOINT_SITE_ID:-}
+  SHAREPOINT_DRIVE_ID: ${SHAREPOINT_DRIVE_ID:-}
+  WEBSITE_WEBHOOK_SECRET: ${WEBSITE_WEBHOOK_SECRET:-}
+  CONSTRUCTCONNECT_API_URL: ${CONSTRUCTCONNECT_API_URL:-}
+  CONSTRUCTCONNECT_API_KEY: ${CONSTRUCTCONNECT_API_KEY:-}
+  DIGEST_CRON: ${DIGEST_CRON:-0 7 * * 1-5}
+  TZ: ${TZ:-America/New_York}
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: groundwork
+      POSTGRES_PASSWORD: groundwork
+      POSTGRES_DB: groundwork
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U groundwork"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # One-shot: migrations (creates pg_trgm) + seed (skips if already seeded).
+  migrate:
+    build: { context: ., dockerfile: apps/worker/Dockerfile }
+    environment: *app-env
+    command: ["sh", "-c", "pnpm db:migrate && pnpm db:seed"]
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  doc-intel:
+    build: { context: services/doc-intel }
+    environment:
+      STORAGE_DIR: /data/storage
+    volumes:
+      - storage:/data/storage
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  web:
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    environment: *app-env
+    volumes:
+      - storage:/data/storage
+    ports:
+      - "3000:3000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      doc-intel: { condition: service_started }
+    restart: unless-stopped
+
+  worker:
+    build: { context: ., dockerfile: apps/worker/Dockerfile }
+    environment: *app-env
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      doc-intel: { condition: service_started }
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  storage:

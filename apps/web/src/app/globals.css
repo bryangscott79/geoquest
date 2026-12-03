@@ -1,0 +1,15 @@
+@import "tailwindcss";
+@import "@gw/ui/tokens.css";
+@import "@gw/ui/theme.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+
+@source "../../../../packages/ui/src";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@layer base {
+  * { border-color: var(--border); }
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
+  ::selection { background: color-mix(in srgb, var(--focus-ring) 30%, transparent); }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "groundwork",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @gw/web --filter @gw/worker dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "db:generate": "pnpm --filter @gw/db generate",
+    "db:migrate": "pnpm --filter @gw/db migrate",
+    "db:seed": "pnpm --filter @gw/services seed",
+    "db:reset": "pnpm --filter @gw/db reset && pnpm --filter @gw/services seed",
+    "e2e": "pnpm --filter @gw/web e2e"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "tsx": "4.20.6",
+    "vitest": "3.2.7",
+    "@types/node": "22.19.1"
+  }
+}
