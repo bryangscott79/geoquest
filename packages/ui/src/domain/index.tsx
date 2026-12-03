@@ -10,7 +10,7 @@ import { HAPPY_PATH, STAGE_GROUP, STAGE_LABEL, SPEC_STATUS_LABEL } from "@gw/cor
 import { cn } from "../cn";
 import { GROUP_CLASS, SPEC_CLASS } from "../status";
 import { Badge, Tooltip, Avatar } from "../primitives";
-import { fmtUsd, fmtSqFt, fmtDate } from "../format";
+import { fmtUsd, fmtSqFt, fmtDate, fmtDateTime } from "../format";
 
 const GROUP_ICONS: Record<StageGroup, React.ComponentType<{ className?: string }>> = {
   chasing: Radar,
@@ -287,7 +287,7 @@ export function Timeline({ items }: { items: Array<{ id: string; at: Date | stri
           <span className="absolute -left-[9px] grid size-[18px] place-items-center rounded-full border border-border bg-surface text-muted [&_svg]:size-3">{it.icon ?? <CircleDot />}</span>
           <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
             <span className="font-medium">{it.title}</span>
-            <time className="text-xs text-muted">{typeof it.at === "string" ? new Date(it.at).toLocaleString("en-US") : it.at.toLocaleString("en-US")}</time>
+            <time className="text-xs text-muted" suppressHydrationWarning>{fmtDateTime(it.at)}</time>
             {it.actor && <span className="text-xs text-muted">· {it.actor}</span>}
           </div>
           {it.body && <div className="mt-1 text-sm text-muted">{it.body}</div>}

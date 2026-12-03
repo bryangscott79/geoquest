@@ -21,7 +21,7 @@ export function createLocalFileStore(root: string): FileStore {
     async ensureProjectFolder(folder, subfolders) {
       for (const s of subfolders) await mkdir(safe(path.join("projects", folder, s)), { recursive: true });
       const ref = toRef(path.join("projects", folder));
-      return { ref, url: `/files/${encodeURIComponent(folder)}` };
+      return { ref, url: "" };
     },
     async put(folder, subfolder, filename, bytes) {
       const rel = path.join("projects", folder, subfolder, filename.replace(/[\\/]/g, "_"));

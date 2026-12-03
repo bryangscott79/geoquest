@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdapters } from "@gw/adapters";
-import { getDb, documents, quotes, pos, eq, sql } from "@gw/db";
+import { getDb, documents, quotes, pos, inArray, sql } from "@gw/db";
 import { getActor } from "@/lib/session";
 
 /** Serves locally stored files. Only to signed-in users, and only refs the DB knows about (no arbitrary reads). */
@@ -8,13 +8,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ path: s
   if (!(await getActor())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const rel = (await params).path.map(decodeURIComponent).join("/");
   if (!rel || rel.includes("..") || rel.startsWith("/")) return NextResponse.json({ error: "bad path" }, { status: 400 });
-  const ref = `local:${rel}`;
+  const candidates = [`local:${rel}`, `db:${rel}`];
   const db = getDb();
-  const known =
-    (await db.select({ n: sql<number>`count(*)::int` }).from(documents).where(eq(documents.fileRef, ref)))[0]!.n +
-    (await db.select({ n: sql<number>`count(*)::int` }).from(quotes).where(eq(quotes.fileRef, ref)))[0]!.n +
-    (await db.select({ n: sql<number>`count(*)::int` }).from(pos).where(eq(pos.fileRef, ref)))[0]!.n;
-  if (!known) return NextResponse.json({ error: "not found" }, { status: 404 });
+  const found = [
+    ...(await db.select({ r: documents.fileRef }).from(documents).where(inArray(documents.fileRef, candidates)).limit(1)),
+    ...(await db.select({ r: quotes.fileRef }).from(quotes).where(inArray(quotes.fileRef, candidates)).limit(1)),
+    ...(await db.select({ r: pos.fileRef }).from(pos).where(inArray(pos.fileRef, candidates)).limit(1)),
+  ];
+  const ref = found[0]?.r;
+  if (!ref) return NextResponse.json({ error: "not found" }, { status: 404 });
   const files = getAdapters().files;
   if (files.mode !== "local") return NextResponse.json({ error: "files are in SharePoint" }, { status: 404 });
   try {

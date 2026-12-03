@@ -2,15 +2,16 @@ import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { getDb, users, asc, eq } from "@gw/db";
 import { Button, Card } from "@gw/ui";
-import { auth, signIn, devLoginEnabled, entraEnabled } from "@/auth";
+import { auth, signIn, devLoginEnabled, entraEnabled, demoCode } from "@/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in" };
 
 const ROLE_LABEL: Record<string, string> = { admin: "Admin", sales: "Sales", engineering: "Engineering", leadership: "Leadership", plant_viewer: "Plant" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; callbackUrl?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; code?: string; callbackUrl?: string }> }) {
   const sp = await searchParams;
+  const needCode = !!demoCode();
   if ((await auth())?.user) redirect(sp.callbackUrl || "/radar");
   const dev = devLoginEnabled();
   const people = dev ? await getDb().select().from(users).where(eq(users.active, true)).orderBy(asc(users.role), asc(users.name)) : [];
@@ -19,9 +20,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   async function devSignIn(formData: FormData) {
     "use server";
     try {
-      await signIn("dev", { email: String(formData.get("email")), redirectTo: String(formData.get("to") || "/radar") });
+      await signIn("dev", { email: String(formData.get("email")), code: String(formData.get("code") ?? ""), redirectTo: String(formData.get("to") || "/radar") });
     } catch (e) {
-      if (e instanceof AuthError) redirect(`/login?error=${e.type}`);
+      if (e instanceof AuthError) redirect(`/login?error=${e.type}${"code" in e && e.code ? `&code=${e.code}` : ""}`);
       throw e;
     }
   }
@@ -45,7 +46,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <Card className="p-5">
           {sp.error && (
             <p role="alert" className="mb-4 rounded-md bg-negative px-3 py-2 text-sm text-negative-fg">
-              {sp.error === "CredentialsSignin" ? "That account isn't provisioned in Groundwork." : sp.error === "AccessDenied" ? "Your Microsoft account isn't provisioned in Groundwork. Ask an admin." : "Sign-in failed."}
+              {sp.code === "bad_code" ? "That access code isn't right." : sp.error === "CredentialsSignin" ? "That account isn't provisioned in Groundwork." : sp.error === "AccessDenied" ? "Your Microsoft account isn't provisioned in Groundwork. Ask an admin." : "Sign-in failed."}
             </p>
           )}
           {entraEnabled() && (
@@ -59,23 +60,28 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           {dev && (
             <div className={entraEnabled() ? "mt-5 border-t border-border pt-4" : ""}>
               <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Dev login · seeded users</p>
+              <form action={devSignIn}>
+              <input type="hidden" name="to" value={to} />
+              {needCode && (
+                <label className="mb-3 flex flex-col gap-1.5 text-sm font-medium">
+                  Demo access code
+                  <input name="code" type="password" required autoComplete="off" className="h-9 rounded-md border border-border-strong bg-surface px-3 text-base font-normal" data-testid="access-code" />
+                </label>
+              )}
               <ul className="flex flex-col gap-1.5">
                 {people.map((u) => (
                   <li key={u.id}>
-                    <form action={devSignIn}>
-                      <input type="hidden" name="email" value={u.email} />
-                      <input type="hidden" name="to" value={to} />
-                      <button type="submit" className="flex w-full items-center justify-between rounded-md border border-border px-3 py-2 text-left hover:border-primary hover:bg-primary-soft" data-testid={`login-${u.email}`}>
+                      <button type="submit" name="email" value={u.email} className="flex w-full items-center justify-between rounded-md border border-border px-3 py-2 text-left hover:border-primary hover:bg-primary-soft" data-testid={`login-${u.email}`}>
                         <span>
                           <span className="block font-medium">{u.name}</span>
                           <span className="block text-xs text-muted">{u.title ?? u.email}</span>
                         </span>
                         <span className="text-xs text-muted">{ROLE_LABEL[u.role]}</span>
                       </button>
-                    </form>
                   </li>
                 ))}
               </ul>
+              </form>
             </div>
           )}
         </Card>

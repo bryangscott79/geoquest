@@ -27,3 +27,8 @@ export const fmtRelative = (d: Date | string | null | undefined, now = new Date(
   if (abs < 86400 * 30) return r(Math.floor(abs / 86400), "d");
   return fmtDate(x);
 };
+
+/** Business time zone for display — server and browser must agree to avoid hydration drift. */
+export const APP_TZ = "America/New_York";
+export const fmtDateTime = (d: Date | string | null | undefined) =>
+  !d ? "—" : (typeof d === "string" ? new Date(d) : d).toLocaleString("en-US", { timeZone: APP_TZ, month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });

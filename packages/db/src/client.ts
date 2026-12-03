@@ -13,7 +13,15 @@ export function databaseUrl(): string {
 /** Singleton (survives Next.js dev hot reload). */
 export function getDb(): Db {
   if (!g.__gwDb) {
-    g.__gwSql = postgres(databaseUrl(), { max: Number(process.env.DB_POOL_MAX ?? 10), onnotice: () => {} });
+    const url = databaseUrl();
+    // Serverless (Vercel + Neon/Supabase poolers): small pool, no prepared statements through PgBouncer.
+    const pooled = /pooler|pgbouncer|-pooler\./.test(url) || process.env.DB_PREPARE === "false";
+    g.__gwSql = postgres(url, {
+      max: Number(process.env.DB_POOL_MAX ?? (process.env.VERCEL ? 3 : 10)),
+      prepare: !pooled,
+      idle_timeout: process.env.VERCEL ? 20 : undefined,
+      onnotice: () => {},
+    });
     g.__gwDb = drizzle(g.__gwSql, { schema });
   }
   return g.__gwDb;

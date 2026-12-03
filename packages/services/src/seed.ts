@@ -40,7 +40,7 @@ async function main() {
   if (n > 0 && !process.argv.includes("--force")) {
     console.log("Database already seeded (use `pnpm db:reset` to start over).");
     await closeDb();
-    return;
+    process.exit(0);
   }
 
   // ── Users (5 roles) ─────────────────────────────────────────────
@@ -240,6 +240,7 @@ async function main() {
   console.log(`✓ seeded ${u.length} users, ${created.length + PLAN_FIXTURES.length} projects, ${fu.length} follow-ups`);
   console.log("  Dev login: any seeded email (e.g. emily@geoquest.example) — no password in dev mode.");
   await closeDb();
+  process.exit(0); // adapter connection pools (e.g. the db FileStore) would otherwise keep the process alive
 }
 
 main().catch(async (e) => {

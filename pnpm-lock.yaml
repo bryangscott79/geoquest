@@ -129,6 +129,9 @@ importers:
       pdf-lib:
         specifier: 1.17.1
         version: 1.17.1
+      postgres:
+        specifier: 3.4.10
+        version: 3.4.10
       unpdf:
         specifier: 1.9.1
         version: 1.9.1

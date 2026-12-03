@@ -1,14 +1,30 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import MicrosoftEntraID from "next-auth/providers/microsoft-entra-id";
 import { getDb, users, eq, sql } from "@gw/db";
 import { authConfig } from "./auth.config";
 
-export const devLoginEnabled = () => process.env.AUTH_DEV_LOGIN === "true" && process.env.NODE_ENV !== "production" || process.env.AUTH_DEV_LOGIN === "force";
+/**
+ * Dev login: pick a seeded user. Local dev: AUTH_DEV_LOGIN=true. Hosted demo (e.g. Vercel): AUTH_DEV_LOGIN=demo
+ * plus DEMO_ACCESS_CODE — the shared code is required, so a public URL alone doesn't get anyone in.
+ * Never enable on the production tenant; use Entra ID there.
+ */
+export const devLoginEnabled = () =>
+  (process.env.AUTH_DEV_LOGIN === "true" && process.env.NODE_ENV !== "production") || (process.env.AUTH_DEV_LOGIN === "demo" && !!demoCode());
+export const demoCode = () => process.env.DEMO_ACCESS_CODE?.trim() || null;
 export const entraEnabled = () => !!process.env.AUTH_MICROSOFT_ENTRA_ID_ID;
 
 class NotProvisioned extends CredentialsSignin {
   code = "not_provisioned";
+}
+class BadCode extends CredentialsSignin {
+  code = "bad_code";
+}
+function timingSafeEqualStr(a: string, b: string) {
+  const x = createHash("sha256").update(a).digest();
+  const y = createHash("sha256").update(b).digest();
+  return timingSafeEqual(x, y);
 }
 
 async function findUser(email: string) {
@@ -32,9 +48,11 @@ if (devLoginEnabled()) {
     Credentials({
       id: "dev",
       name: "Dev login",
-      credentials: { email: { label: "Email", type: "email" } },
+      credentials: { email: { label: "Email", type: "email" }, code: { label: "Access code", type: "password" } },
       async authorize(creds) {
         const email = String(creds?.email ?? "");
+        const code = demoCode();
+        if (code && !timingSafeEqualStr(String(creds?.code ?? ""), code)) throw new BadCode();
         const u = await findUser(email);
         if (!u) throw new NotProvisioned();
         return { id: u.id, name: u.name, email: u.email, role: u.role };

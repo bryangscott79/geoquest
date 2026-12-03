@@ -1,4 +1,5 @@
 import {
+  customType,
   pgTable,
   pgEnum,
   text,
@@ -412,3 +413,14 @@ export type Notification = typeof notifications.$inferSelect;
 export type ProductionRow = typeof production.$inferSelect;
 export type IntegrationRun = typeof integrationRuns.$inferSelect;
 export type SyncQueueRow = typeof syncQueue.$inferSelect;
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+/** File bytes for ADAPTER_FILESTORE=db (serverless hosts with no persistent disk, e.g. Vercel). */
+export const fileBlobs = pgTable("file_blobs", {
+  ref: text("ref").primaryKey(),
+  bytes: bytea("bytes").notNull(),
+  mime: text("mime"),
+  size: integer("size").notNull(),
+  createdAt: createdAt(),
+});

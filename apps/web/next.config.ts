@@ -2,7 +2,8 @@ import type { NextConfig } from "next";
 import path from "node:path";
 
 const config: NextConfig = {
-  output: "standalone",
+  // Docker images use the standalone server; Vercel builds its own output.
+  ...(process.env.VERCEL ? {} : { output: "standalone" as const }),
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
   transpilePackages: ["@gw/ui", "@gw/core", "@gw/db", "@gw/adapters", "@gw/services"],
   serverExternalPackages: ["pg-boss", "postgres", "unpdf", "pdf-lib"],

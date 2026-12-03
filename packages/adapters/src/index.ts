@@ -7,6 +7,7 @@ import type { DocIntel } from "./docintel/interface";
 import { createLocalDocIntel } from "./docintel/local";
 import { createServiceDocIntel } from "./docintel/service";
 import type { FileStore } from "./filestore/interface";
+import { createDbFileStore } from "./filestore/db";
 import { createLocalFileStore } from "./filestore/local";
 import { createSharePointFileStore } from "./filestore/sharepoint";
 import type { MailAdapter } from "./mail/interface";
@@ -101,7 +102,7 @@ export function adapterStatus(): AdapterStatus[] {
     { key: "salesforce", label: "Salesforce", mode: sf, options: ["mock", "report", "live"], envFlag: "ADAPTER_SALESFORCE", missing: sf === "live" ? requireEnv(["SF_LOGIN_URL", "SF_CLIENT_ID", "SF_USERNAME", "SF_PRIVATE_KEY_PATH"]) : [] },
     { key: "mail", label: "Microsoft 365 Mail", mode: graph, options: ["mock", "live"], envFlag: "ADAPTER_GRAPH", missing: graph === "live" ? requireEnv(graphKeys) : [] },
     { key: "teams", label: "Microsoft Teams", mode: env("TEAMS_WEBHOOK_URL") ? "live" : "mock", options: ["mock", "live"], envFlag: "TEAMS_WEBHOOK_URL", missing: [] },
-    { key: "filestore", label: "SharePoint files", mode: fs, options: ["local", "sharepoint"], envFlag: "ADAPTER_FILESTORE", missing: fs === "sharepoint" ? requireEnv([...graphKeys.slice(0, 3), "SHAREPOINT_SITE_ID", "SHAREPOINT_DRIVE_ID"]) : [] },
+    { key: "filestore", label: "SharePoint files", mode: fs, options: ["local", "db", "sharepoint"], envFlag: "ADAPTER_FILESTORE", missing: fs === "sharepoint" ? requireEnv([...graphKeys.slice(0, 3), "SHAREPOINT_SITE_ID", "SHAREPOINT_DRIVE_ID"]) : [] },
     { key: "website", label: "Website inquiry webhook", mode: env("WEBSITE_WEBHOOK_SECRET") ? "live" : "disabled", options: ["disabled", "live"], envFlag: "WEBSITE_WEBHOOK_SECRET", missing: [] },
   ];
   return rows.map((r) => ({ ...r, configured: r.missing.length === 0 }));
@@ -120,8 +121,11 @@ export function getAdapters(log: (m: string) => void = () => {}): Adapters {
 
   const docIntel = env("DOC_INTEL_URL") ? createServiceDocIntel(env("DOC_INTEL_URL")!) : createLocalDocIntel();
 
+  const fsMode = env("ADAPTER_FILESTORE") ?? "local";
   const files =
-    env("ADAPTER_FILESTORE") === "sharepoint"
+    fsMode === "db"
+      ? createDbFileStore(env("DATABASE_URL") ?? "postgres://groundwork:groundwork@localhost:5432/groundwork")
+      : fsMode === "sharepoint"
       ? createSharePointFileStore({ ...graphCfg(), siteId: env("SHAREPOINT_SITE_ID") ?? "", driveId: env("SHAREPOINT_DRIVE_ID") ?? "" })
       : createLocalFileStore(root);
 

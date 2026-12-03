@@ -32,13 +32,25 @@ export function getBoss(): Promise<PgBoss> {
 type InlineHandler = (data: Record<string, unknown>) => Promise<unknown>;
 const inlineHandlers = new Map<string, InlineHandler>();
 
-/** Used when JOBS_INLINE=1 (tests, single-process dev): run the job in-process instead of queueing. */
+/** Used when JOBS_INLINE=1 (single-process dev, fire-and-forget) or JOBS_INLINE=sync (serverless, awaited). */
 export function registerInline(name: JobName, fn: InlineHandler) {
   inlineHandlers.set(name, fn);
 }
 
 export async function enqueue(name: JobName, data: Record<string, unknown> = {}, opts: { singletonKey?: string; startAfter?: number } = {}) {
   if (process.env.JOBS_INLINE === "none") return null; // seed/scripts drive work themselves
+  if (process.env.JOBS_INLINE === "sync") {
+    // Serverless (Vercel): no long-lived worker, and work after the response may be frozen — run to completion.
+    const fn = inlineHandlers.get(name);
+    if (fn) {
+      try {
+        await fn(data);
+      } catch (e) {
+        console.error(JSON.stringify({ level: "error", msg: `inline job ${name} failed`, error: (e as Error).message }));
+      }
+      return null;
+    }
+  }
   if (process.env.JOBS_INLINE === "1") {
     const fn = inlineHandlers.get(name);
     if (fn) {

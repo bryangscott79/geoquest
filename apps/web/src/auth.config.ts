@@ -11,7 +11,7 @@ export const authConfig = {
   callbacks: {
     authorized({ auth, request }) {
       const p = request.nextUrl.pathname;
-      if (p.startsWith("/login") || p.startsWith("/api/auth") || p.startsWith("/api/ingest") || p.startsWith("/api/health")) return true;
+      if (p.startsWith("/login") || p.startsWith("/api/auth") || p.startsWith("/api/ingest") || p.startsWith("/api/health") || p.startsWith("/api/cron")) return true;
       return !!auth?.user;
     },
     jwt({ token, user }) {
